@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RecipesRouteImport } from './routes/recipes'
+import { Route as ApiRealtimeSessionRouteImport } from './routes/api.realtime-session'
 import { Route as CookRecipeIdRouteImport } from './routes/cook.$recipeId'
 import { Route as RecipeRecipeIdRouteImport } from './routes/recipe.$recipeId'
 
@@ -22,6 +23,11 @@ const IndexRoute = IndexRouteImport.update({
 const RecipesRoute = RecipesRouteImport.update({
   id: '/recipes',
   path: '/recipes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRealtimeSessionRoute = ApiRealtimeSessionRouteImport.update({
+  id: '/api/realtime-session',
+  path: '/api/realtime-session',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CookRecipeIdRoute = CookRecipeIdRouteImport.update({
@@ -38,12 +44,14 @@ const RecipeRecipeIdRoute = RecipeRecipeIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/recipes': typeof RecipesRoute
+  '/api/realtime-session': typeof ApiRealtimeSessionRoute
   '/cook/$recipeId': typeof CookRecipeIdRoute
   '/recipe/$recipeId': typeof RecipeRecipeIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/recipes': typeof RecipesRoute
+  '/api/realtime-session': typeof ApiRealtimeSessionRoute
   '/cook/$recipeId': typeof CookRecipeIdRoute
   '/recipe/$recipeId': typeof RecipeRecipeIdRoute
 }
@@ -51,20 +59,38 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/recipes': typeof RecipesRoute
+  '/api/realtime-session': typeof ApiRealtimeSessionRoute
   '/cook/$recipeId': typeof CookRecipeIdRoute
   '/recipe/$recipeId': typeof RecipeRecipeIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/recipes' | '/cook/$recipeId' | '/recipe/$recipeId'
+  fullPaths:
+    | '/'
+    | '/recipes'
+    | '/api/realtime-session'
+    | '/cook/$recipeId'
+    | '/recipe/$recipeId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/recipes' | '/cook/$recipeId' | '/recipe/$recipeId'
-  id: '__root__' | '/' | '/recipes' | '/cook/$recipeId' | '/recipe/$recipeId'
+  to:
+    | '/'
+    | '/recipes'
+    | '/api/realtime-session'
+    | '/cook/$recipeId'
+    | '/recipe/$recipeId'
+  id:
+    | '__root__'
+    | '/'
+    | '/recipes'
+    | '/api/realtime-session'
+    | '/cook/$recipeId'
+    | '/recipe/$recipeId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   RecipesRoute: typeof RecipesRoute
+  ApiRealtimeSessionRoute: typeof ApiRealtimeSessionRoute
   CookRecipeIdRoute: typeof CookRecipeIdRoute
   RecipeRecipeIdRoute: typeof RecipeRecipeIdRoute
 }
@@ -83,6 +109,13 @@ declare module '@tanstack/react-router' {
       path: '/recipes'
       fullPath: '/recipes'
       preLoaderRoute: typeof RecipesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/realtime-session': {
+      id: '/api/realtime-session'
+      path: '/api/realtime-session'
+      fullPath: '/api/realtime-session'
+      preLoaderRoute: typeof ApiRealtimeSessionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cook/$recipeId': {
@@ -105,6 +138,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   RecipesRoute: RecipesRoute,
+  ApiRealtimeSessionRoute: ApiRealtimeSessionRoute,
   CookRecipeIdRoute: CookRecipeIdRoute,
   RecipeRecipeIdRoute: RecipeRecipeIdRoute,
 }

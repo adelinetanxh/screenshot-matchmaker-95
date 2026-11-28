@@ -23,7 +23,8 @@ import { IngredientList } from "./ingredient-list";
 import { useLiveVoice, type LiveEvent } from "@/hooks/use-live-voice";
 import { askChef } from "@/lib/chef.functions";
 import { moveStep, type Recipe } from "@/lib/recipes";
-type Message = { role: "user" | "assistant"; content: string; start?: number; end?: number };
+import { getToolStep, toolIsAuthorized, type CookingTool } from "@/lib/realtime";
+type Message = { role: "user" | "assistant"; content: string; itemId?: string };
 export function CookingSession({ recipe: r }: { recipe: Recipe }) {
   const [step, setStep] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -37,84 +38,96 @@ export function CookingSession({ recipe: r }: { recipe: Recipe }) {
   const [minutes, setMinutes] = useState(5);
   const [timerDone, setTimerDone] = useState(false);
   const deadline = useRef<number | null>(null);
-  const [usage, setUsage] = useState<number | null>(null);
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  const secondsRef = useRef(seconds);
+  secondsRef.current = seconds;
+  const [timerRevision, setTimerRevision] = useState(0);
   const bottom = useRef<HTMLDivElement>(null);
   const requestVersion = useRef(0);
   const ask = useServerFn(askChef);
   function onEvent(e: LiveEvent) {
+    if (e.type !== "app.transcript" || !e.itemId || !e.role || e.text === undefined) return;
+    const { itemId, role, text } = e;
+    setMessages((previous) => {
+      const index = previous.findIndex((m) => m.itemId === itemId);
+      if (index < 0) return [...previous, { itemId, role, content: text }];
+      return previous.map((m, i) => (i === index ? { ...m, content: text } : m));
+    });
+  }
+  function runTool(tool: CookingTool, userText: string) {
+    if (!toolIsAuthorized(tool, userText))
+      return {
+        status: "confirmation_required",
+        message: "Ask the cook to explicitly instruct or confirm this action. Nothing has changed.",
+      };
     if (
-      e.type === "session.input_transcript.delta" ||
-      e.type === "session.output_transcript.delta"
-    ) {
-      const delta = e["delta"];
-      if (typeof delta !== "string" || !delta) return;
-      const role = e.type === "session.input_transcript.delta" ? "user" : "assistant";
-      const start = typeof e["start_ms"] === "number" ? e["start_ms"] : 0;
-      const end = typeof e["end_ms"] === "number" ? e["end_ms"] : start;
-      setMessages((previous) => {
-        const next = [...previous];
-        let index = -1;
-        for (let i = next.length - 1; i >= 0; i--) {
-          const m = next[i];
-          if (
-            m &&
-            m.role === role &&
-            m.start !== undefined &&
-            m.end !== undefined &&
-            start <= m.end + 1200 &&
-            end >= m.start
-          ) {
-            index = i;
-            break;
-          }
-        }
-        if (index < 0) {
-          next.push({ role, content: delta, start, end });
-          return next;
-        }
-        const row = next[index];
-        if (!row) return previous;
-        next[index] = {
-          ...row,
-          content: row.content + delta,
-          start: Math.min(row.start ?? start, start),
-          end: Math.max(row.end ?? end, end),
-        };
-        return next;
-      });
+      paused &&
+      (tool.name === "next_step" || tool.name === "previous_step" || tool.name === "start_timer")
+    )
+      return {
+        status: "paused",
+        message: "Cooking is paused. Resume before changing steps or starting a timer.",
+      };
+    if (tool.name === "get_recipe_details")
+      return {
+        recipe: r,
+        currentStep: stepRef.current + 1,
+        currentInstruction: r.steps[stepRef.current],
+        timer: { remainingSeconds: secondsRef.current, running: timerRunning },
+      };
+    if (tool.name === "repeat_step")
+      return {
+        status: "success",
+        currentStep: stepRef.current + 1,
+        instruction: r.steps[stepRef.current],
+      };
+    if (tool.name === "next_step" || tool.name === "previous_step") {
+      const next = getToolStep(tool, stepRef.current, r.steps.length, true);
+      stepRef.current = next;
+      setStep(next);
+      setFinished(false);
+      return {
+        status: "success",
+        currentStep: next + 1,
+        instruction: r.steps[next],
+        atLastStep: next === r.steps.length - 1,
+      };
     }
-    if (e.type === "app.cooking.step") {
-      const plan = e["plan"];
-      if (
-        plan &&
-        typeof plan === "object" &&
-        "step" in plan &&
-        typeof plan.step === "number" &&
-        Number.isInteger(plan.step) &&
-        plan.step >= 0 &&
-        plan.step < r.steps.length
-      ) {
-        setStep(plan.step);
-        setFinished(false);
-      }
+    if (tool.name === "start_timer") {
+      secondsRef.current = tool.args.seconds;
+      setSeconds(tool.args.seconds);
+      setMinutes(Math.max(1, Math.round(tool.args.seconds / 60)));
+      setTimerDone(false);
+      setTimerRevision((n) => n + 1);
+      setTimerRunning(true);
+      return { status: "success", remainingSeconds: tool.args.seconds, running: true };
     }
-    if (e.type === "session.usage.updated" || e.type === "session.closed") {
-      if (typeof e.usage?.seconds === "number") setUsage(Math.max(15, e.usage.seconds));
+    if (deadline.current !== null && timerRunning) {
+      const left = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000));
+      secondsRef.current = left;
+      setSeconds(left);
     }
-    if (e.type === "gateway.session.created") setUsage(15);
-    if (e.type === "app.greeting.error")
-      setError(
-        e.error?.message ??
-          "The opening greeting could not be confirmed. You can ask your chef a question.",
-      );
+    setTimerRunning(false);
+    return { status: "success", remainingSeconds: secondsRef.current, running: false };
   }
   const voice = useLiveVoice({
-    url: `/api/live?recipe=${encodeURIComponent(r.id)}&step=${step}`,
+    context: {
+      recipeId: r.id,
+      step,
+      history: messages
+        .slice(-20)
+        .map(({ role, content }) => ({ role, content: content.slice(-4000) })),
+    },
     onEvent,
+    onTool: runTool,
   });
-  const active = voice.status === "connected";
-  const canStart = voice.status === "idle" || voice.status === "closed";
+  const active = voice.status === "listening" || voice.status === "speaking";
+  const canStart = voice.status === "idle" || voice.status === "disconnected";
   const current = r.steps[step];
+  useEffect(() => {
+    if (active) voice.sendContext(r.id, step);
+  }, [step, active, r.id]);
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [messages, loading]);
@@ -139,10 +152,11 @@ export function CookingSession({ recipe: r }: { recipe: Recipe }) {
     }, 250);
     return () => clearInterval(interval);
     // The remaining value is captured when the timer starts; ticks must not reset its deadline.
-  }, [timerRunning]);
+  }, [timerRunning, timerRevision]);
   if (!current) return null;
   function changeStep(direction: "next" | "previous") {
     const next = moveStep(step, direction, r.steps.length, true);
+    stepRef.current = next;
     setStep(next);
     setFinished(false);
     voice.sendContext(r.id, next);
@@ -174,6 +188,11 @@ export function CookingSession({ recipe: r }: { recipe: Recipe }) {
     e.preventDefault();
     const text = question.trim();
     if (!text || loading) return;
+    if (active && voice.sendText(text)) {
+      setMessages((prev) => [...prev, { role: "user", content: text }]);
+      setQuestion("");
+      return;
+    }
     const version = ++requestVersion.current;
     setLoading(true);
     setError(null);
@@ -376,13 +395,13 @@ export function CookingSession({ recipe: r }: { recipe: Recipe }) {
               <span className={`status-dot ${active ? "connected" : ""}`} />
               {paused
                 ? "Paused"
-                : voice.status === "connected"
-                  ? "Connected"
-                  : voice.status === "connecting"
-                    ? "Connecting…"
-                    : voice.status === "stopping"
-                      ? "Ending…"
-                      : "Ready when you are"}
+                : voice.status === "listening"
+                  ? "Listening"
+                  : voice.status === "speaking"
+                    ? "Speaking"
+                    : voice.status === "connecting"
+                      ? "Connecting…"
+                      : "Disconnected"}
             </span>
           </div>
           <div className="voice-center">
@@ -396,7 +415,7 @@ export function CookingSession({ recipe: r }: { recipe: Recipe }) {
                     ? "Unmute microphone"
                     : "Mute microphone"
               }
-              disabled={voice.status === "connecting" || voice.status === "stopping"}
+              disabled={voice.status === "connecting"}
               onClick={() => {
                 if (canStart) {
                   setPaused(false);
@@ -416,7 +435,9 @@ export function CookingSession({ recipe: r }: { recipe: Recipe }) {
               {active
                 ? voice.muted
                   ? "Microphone muted"
-                  : "Your chef is listening"
+                  : voice.status === "speaking"
+                    ? "Your chef is speaking — you can interrupt"
+                    : "Your chef is listening"
                 : "A little help, right here in your kitchen."}
             </p>
             <div className="voice-actions">
@@ -432,7 +453,7 @@ export function CookingSession({ recipe: r }: { recipe: Recipe }) {
                   Start Voice Assistant
                 </Button>
               ) : (
-                <Button variant="outline" disabled={voice.status === "stopping"} onClick={end}>
+                <Button variant="outline" onClick={end}>
                   <PhoneOff />
                   End Conversation
                 </Button>
@@ -445,6 +466,14 @@ export function CookingSession({ recipe: r }: { recipe: Recipe }) {
               )}
             </div>
           </div>
+          {active && (
+            <div className="flex justify-center mb-3">
+              <Button variant="ghost" size="sm" onClick={voice.interrupt}>
+                <Mic />
+                Interrupt chef
+              </Button>
+            </div>
+          )}
           <audio
             className="chef-audio"
             ref={voice.audioRef}
@@ -463,10 +492,7 @@ export function CookingSession({ recipe: r }: { recipe: Recipe }) {
                   <ChefHat size={13} />
                   CookMate
                 </strong>
-                <p>
-                  Hi, chef! We’re making {r.title.toLowerCase()}. Start with “
-                  {r.steps[0]?.title.toLowerCase()}”. I’m here if you have a question.
-                </p>
+                <p>{r.title}. Your chef is ready when you are.</p>
               </div>
             ) : (
               messages.map((m, i) => (
@@ -506,12 +532,6 @@ export function CookingSession({ recipe: r }: { recipe: Recipe }) {
               <Send />
             </Button>
           </form>
-          {usage !== null && (
-            <p className="text-[10px] text-muted-foreground mt-3">
-              Voice usage: {Math.ceil(usage)} seconds
-              {voice.finalized === false ? " · Final usage unconfirmed" : ""}
-            </p>
-          )}
         </section>
       </div>
       <section className="cook-ingredients">
