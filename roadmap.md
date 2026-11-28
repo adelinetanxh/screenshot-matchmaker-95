@@ -3,4 +3,6 @@
 - [x] Build recipe details and guided cooking controls with timer.
 - [x] Connect OpenAI voice cooking and text fallback securely.
 - [x] Verify discovery, guided cooking completion, timer, and real AI text answers on desktop and mobile.
-- [ ] Verify audible voice conversation, delegated spoken step changes, and playback cleanup in a real browser; sandbox media negotiation did not connect. Published testing also waits for publishing.
+- [ ] Replace Gateway Live with direct OpenAI Realtime WebRTC and server-issued ephemeral credentials.
+- [ ] Connect confirmed step navigation, repeat, recipe details, and timer voice tools.
+- [ ] Verify real voice, transcripts, interruption handling, error recovery, and text fallback; needs the owner's OpenAI key and browser media connectivity.
