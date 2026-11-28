@@ -125,6 +125,7 @@ export function CookingSession({ recipe: r }: { recipe: Recipe }) {
   const active = voice.status === "listening" || voice.status === "speaking";
   const canStart = voice.status === "idle" || voice.status === "disconnected";
   const current = r.steps[step];
+  const lastHeard = [...messages].reverse().find((m) => m.role === "user" && m.itemId)?.content;
   useEffect(() => {
     if (active) voice.sendContext(r.id, step);
   }, [step, active, r.id]);
@@ -281,6 +282,65 @@ export function CookingSession({ recipe: r }: { recipe: Recipe }) {
                     <span key={s.title} className={i <= step ? "done" : ""} />
                   ))}
                 </div>
+                <div className={`voice-bar ${active && !paused ? "live" : ""}`}>
+                  <Button
+                    className={`mic-button ${active && !paused ? "listening" : ""}`}
+                    variant="ghost"
+                    aria-label={
+                      canStart
+                        ? "Start voice assistant"
+                        : voice.muted
+                          ? "Unmute microphone"
+                          : "Mute microphone"
+                    }
+                    disabled={voice.status === "connecting"}
+                    onClick={() => {
+                      if (canStart) {
+                        setPaused(false);
+                        setError(null);
+                        voice.start();
+                      } else voice.setMuted(!voice.muted);
+                    }}
+                  >
+                    {voice.status === "connecting" ? (
+                      <LoaderCircle className="animate-spin" />
+                    ) : voice.muted ? (
+                      <MicOff />
+                    ) : (
+                      <Mic />
+                    )}
+                  </Button>
+                  <div className="voice-bar-text">
+                    <strong>
+                      {canStart
+                        ? "Tap the mic to cook hands-free"
+                        : voice.muted
+                          ? "Microphone muted"
+                          : voice.status === "speaking"
+                            ? "Chef is speaking — just talk to interrupt"
+                            : voice.status === "connecting"
+                              ? "Connecting to your chef…"
+                              : "Listening — say “okay”, “next”, or ask anything"}
+                    </strong>
+                    {lastHeard ? (
+                      <span>I heard: “{lastHeard}”</span>
+                    ) : (
+                      <span>Or use the buttons below — both work together.</span>
+                    )}
+                  </div>
+                  {!canStart && (
+                    <Button variant="outline" size="sm" onClick={end}>
+                      <PhoneOff />
+                      End
+                    </Button>
+                  )}
+                  {voice.playbackBlocked && (
+                    <Button variant="outline" size="sm" onClick={voice.resumePlayback}>
+                      <Play />
+                      Play voice
+                    </Button>
+                  )}
+                </div>
                 <h2>{current.title}</h2>
                 <p>{current.instruction}</p>
                 <div className="tip">
@@ -390,7 +450,7 @@ export function CookingSession({ recipe: r }: { recipe: Recipe }) {
         </div>
         <section className="chef-workspace">
           <div className="chef-title">
-            <h2>Your AI chef</h2>
+            <h2>Conversation</h2>
             <span className="status-label" role="status">
               <span className={`status-dot ${active ? "connected" : ""}`} />
               {paused
@@ -404,76 +464,6 @@ export function CookingSession({ recipe: r }: { recipe: Recipe }) {
                       : "Disconnected"}
             </span>
           </div>
-          <div className="voice-center">
-            <Button
-              className={`mic-button ${active && !paused ? "listening" : ""}`}
-              variant="ghost"
-              aria-label={
-                canStart
-                  ? "Start voice assistant"
-                  : voice.muted
-                    ? "Unmute microphone"
-                    : "Mute microphone"
-              }
-              disabled={voice.status === "connecting"}
-              onClick={() => {
-                if (canStart) {
-                  setPaused(false);
-                  voice.start();
-                } else voice.setMuted(!voice.muted);
-              }}
-            >
-              {voice.status === "connecting" ? (
-                <LoaderCircle className="animate-spin" />
-              ) : voice.muted ? (
-                <MicOff />
-              ) : (
-                <Mic />
-              )}
-            </Button>
-            <p>
-              {active
-                ? voice.muted
-                  ? "Microphone muted"
-                  : voice.status === "speaking"
-                    ? "Your chef is speaking — you can interrupt"
-                    : "Your chef is listening"
-                : "A little help, right here in your kitchen."}
-            </p>
-            <div className="voice-actions">
-              {canStart ? (
-                <Button
-                  onClick={() => {
-                    setPaused(false);
-                    setError(null);
-                    voice.start();
-                  }}
-                >
-                  <Mic />
-                  Start Voice Assistant
-                </Button>
-              ) : (
-                <Button variant="outline" onClick={end}>
-                  <PhoneOff />
-                  End Conversation
-                </Button>
-              )}
-              {voice.playbackBlocked && (
-                <Button variant="outline" onClick={voice.resumePlayback}>
-                  <Play />
-                  Play voice
-                </Button>
-              )}
-            </div>
-          </div>
-          {active && (
-            <div className="flex justify-center mb-3">
-              <Button variant="ghost" size="sm" onClick={voice.interrupt}>
-                <Mic />
-                Interrupt chef
-              </Button>
-            </div>
-          )}
           <audio
             className="chef-audio"
             ref={voice.audioRef}

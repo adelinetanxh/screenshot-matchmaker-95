@@ -24,6 +24,8 @@ describe("Realtime cooking controls", () => {
     expect(toolIsAuthorized(tool, "I am ready, next step please")).toBe(true);
     expect(getToolStep(tool, 0, 5, true)).toBe(1);
     expect(toolIsAuthorized(tool, "I am not ready for the next step")).toBe(false);
+    expect(toolIsAuthorized(tool, "okay got it")).toBe(true);
+    expect(toolIsAuthorized(tool, "wait a moment")).toBe(false);
   });
   it("requires a previous step request", () => {
     const tool = cookingToolSchema.parse({ name: "previous_step", args: {} });
