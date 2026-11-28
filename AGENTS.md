@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep the sample recipe catalog and navigation rules in a shared browser-safe module so recipe pages, AI context, and tests use one source of truth.
+- Use leaf TanStack routes for discovery, recipe details, and cooking; keep shared navigation in SiteShell so every screen has consistent navigation.
+- Route OpenAI calls through the server-only Gateway SDK; the persistent Live relay and browser hook own voice lifecycle, while public validated server functions provide text fallback without requiring login.
+- Keep all visual tokens and custom presentation styles in the global stylesheet, and use the shared Button variants for interactive controls.
