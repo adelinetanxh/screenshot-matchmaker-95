@@ -4,17 +4,17 @@ import { Discovery } from "@/components/discovery";
 export const Route = createFileRoute("/recipes")({
   head: () => ({
     meta: [
-      { title: "Beginner recipes — CookMate AI" },
+      { title: "100 Home Cooking Recipes — CookMate AI" },
       {
         name: "description",
         content:
-          "Find simple breakfast, lunch, dinner, dessert, and healthy recipes. Filter by ingredients, difficulty, and cooking time.",
+          "Explore 100 complete home cooking recipes. Search ingredients and filter cuisine, meals, dietary preferences, preparation time and difficulty. Cook any recipe with AI.",
       },
-      { property: "og:title", content: "Beginner recipes — CookMate AI" },
+      { property: "og:title", content: "100 Home Cooking Recipes — CookMate AI" },
       {
         property: "og:description",
         content:
-          "Six approachable recipes with complete ingredients and step-by-step cooking guidance.",
+          "100 distinct recipes with food photographs, complete ingredients, equipment, estimated nutrition, food safety and step-by-step AI cooking guidance.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

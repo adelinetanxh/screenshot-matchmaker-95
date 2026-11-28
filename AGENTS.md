@@ -31,7 +31,8 @@ use the editor.
 
 ## Application architecture
 
-- Keep the sample recipe catalog and navigation rules in a shared browser-safe module so recipe pages, AI context, and tests use one source of truth.
+- Keep the complete recipe catalog in structured local data with shared browser-safe types, search and metadata modules so discovery, recipe pages, AI context and tests use one source of truth; recipe assets use committed CDN pointers.
+- Keep recently viewed IDs and view-based popularity in browser storage, read after hydration, so discovery remains private and works without an account.
 - Use leaf TanStack routes for discovery, recipe details, and cooking; keep shared navigation in SiteShell so every screen has consistent navigation.
 - Direct OpenAI Realtime voice uses a same-origin POST endpoint to mint short-lived credentials from the owner’s server-only key; the browser hook owns WebRTC, native events, interruption, and cleanup. Preserve the existing Gateway-backed text fallback separately.
 - Validate cooking tool arguments and require recognized user intent before step or timer changes; only completed native function calls execute, and call IDs deduplicate repeated delivery.

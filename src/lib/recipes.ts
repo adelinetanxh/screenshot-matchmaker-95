@@ -4,10 +4,14 @@ import chicken from "@/assets/chicken.asset.json";
 import pancakes from "@/assets/pancakes.asset.json";
 import salad from "@/assets/salad.asset.json";
 import brownies from "@/assets/brownies.asset.json";
+import library from "@/data/recipe-library.json";
+import { enrichLegacyRecipe } from "./recipe-metadata";
+import type { Recipe } from "./recipe-types";
+import { defaultFilters, searchCatalog } from "./recipe-search";
+export type { Recipe, Category } from "./recipe-types";
+import type { Category } from "./recipe-types";
 
-export type Category =
-  "All recipes" | "Breakfast" | "Lunch" | "Dinner" | "Desserts" | "Healthy Meals";
-export type Recipe = {
+type BaseRecipe = {
   id: string;
   title: string;
   description: string;
@@ -26,10 +30,13 @@ export const categories: Category[] = [
   "Breakfast",
   "Lunch",
   "Dinner",
+  "Asian cuisine",
+  "Western cuisine",
+  "Vegetarian Meals",
   "Desserts",
   "Healthy Meals",
 ];
-export const recipes: Recipe[] = [
+const originalRecipes: BaseRecipe[] = [
   {
     id: "scrambled-eggs",
     title: "Creamy scrambled eggs",
@@ -48,7 +55,8 @@ export const recipes: Recipe[] = [
       { name: "Milk", amount: "2 tbsp" },
       { name: "Sourdough bread", amount: "2 slices" },
       { name: "Chives, chopped", amount: "1 tbsp" },
-      { name: "Salt and pepper", amount: "To taste" },
+      { name: "Salt", amount: "¼ tsp" },
+      { name: "Black pepper", amount: "¼ tsp" },
     ],
     steps: [
       {
@@ -94,9 +102,11 @@ export const recipes: Recipe[] = [
       { name: "Cherry tomatoes, halved", amount: "300 g" },
       { name: "Garlic, finely chopped", amount: "2 cloves" },
       { name: "Olive oil", amount: "2 tbsp" },
-      { name: "Fresh basil", amount: "A small handful" },
+      { name: "Fresh basil", amount: "15 g" },
       { name: "Parmesan, grated", amount: "30 g" },
-      { name: "Salt and pepper", amount: "To taste" },
+      { name: "Water for pasta", amount: "1.5 litres" },
+      { name: "Salt", amount: "1 tsp" },
+      { name: "Black pepper", amount: "¼ tsp" },
     ],
     steps: [
       {
@@ -151,7 +161,9 @@ export const recipes: Recipe[] = [
       { name: "Olive oil", amount: "2 tbsp" },
       { name: "Lemon", amount: "1" },
       { name: "Dried mixed herbs", amount: "1 tsp" },
-      { name: "Salt and pepper", amount: "To taste" },
+      { name: "Water for vegetables", amount: "3 tbsp" },
+      { name: "Salt", amount: "¼ tsp" },
+      { name: "Black pepper", amount: "¼ tsp" },
     ],
     steps: [
       {
@@ -208,8 +220,10 @@ export const recipes: Recipe[] = [
       { name: "Milk", amount: "150 ml" },
       { name: "Large egg", amount: "1" },
       { name: "Butter, melted", amount: "2 tbsp" },
+      { name: "Butter for the pan", amount: "1 tsp" },
       { name: "Blueberries", amount: "80 g" },
       { name: "Maple syrup", amount: "2 tbsp" },
+      { name: "Salt", amount: "¼ tsp" },
     ],
     steps: [
       {
@@ -266,7 +280,8 @@ export const recipes: Recipe[] = [
       { name: "Cherry tomatoes", amount: "150 g" },
       { name: "Lemon juice", amount: "2 tbsp" },
       { name: "Olive oil", amount: "1 tbsp" },
-      { name: "Salt and pepper", amount: "To taste" },
+      { name: "Salt", amount: "¼ tsp" },
+      { name: "Black pepper", amount: "¼ tsp" },
     ],
     steps: [
       {
@@ -322,6 +337,7 @@ export const recipes: Recipe[] = [
       { name: "All-purpose flour", amount: "70 g" },
       { name: "Cocoa powder", amount: "20 g" },
       { name: "Vanilla extract", amount: "1 tsp" },
+      { name: "Salt", amount: "¼ tsp" },
     ],
     steps: [
       {
@@ -359,6 +375,7 @@ export const recipes: Recipe[] = [
     ],
   },
 ];
+export const recipes: Recipe[] = [...originalRecipes.map(enrichLegacyRecipe), ...library as Recipe[]];
 export function getRecipe(id: string) {
   return recipes.find((r) => r.id === id);
 }
@@ -368,15 +385,7 @@ export function filterRecipes(
   difficulty = "All levels",
   maxTime = 0,
 ) {
-  return recipes.filter(
-    (r) =>
-      (category === "All recipes" || r.category === category) &&
-      (difficulty === "All levels" || r.difficulty === difficulty) &&
-      (!maxTime || r.prep + r.cook <= maxTime) &&
-      `${r.title} ${r.description} ${r.ingredients.map((i) => i.name).join(" ")}`
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
-  );
+  return searchCatalog(recipes, { ...defaultFilters, query, category, difficulty, maxTime });
 }
 export function moveStep(
   current: number,

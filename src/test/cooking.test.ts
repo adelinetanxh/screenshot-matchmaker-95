@@ -1,13 +1,13 @@
 import { describe, it, expect } from "vitest";
 import { recipes, filterRecipes, moveStep } from "@/lib/recipes";
 describe("Cooking rules", () => {
-  it("provides at least six complete sample recipes", () => {
-    expect(recipes.length).toBeGreaterThanOrEqual(6);
+  it("provides at least 100 complete recipes, including no-cook meals", () => {
+    expect(recipes.length).toBeGreaterThanOrEqual(100);
     for (const recipe of recipes) {
       expect(recipe.ingredients.length).toBeGreaterThan(0);
       expect(recipe.steps.length).toBeGreaterThan(0);
       expect(recipe.prep).toBeGreaterThan(0);
-      expect(recipe.cook).toBeGreaterThan(0);
+      expect(recipe.cook).toBeGreaterThanOrEqual(0);
       expect(recipe.servings).toBeGreaterThan(0);
     }
   });
@@ -20,14 +20,15 @@ describe("Cooking rules", () => {
     expect(moveStep(4, "next", 5, true)).toBe(4);
   });
   it("searches ingredients and filters categories", () => {
-    expect(filterRecipes("avocado", "Healthy Meals").map((r) => r.id)).toEqual([
-      "avocado-quinoa-salad",
-    ]);
+    const matches = filterRecipes("avocado", "Healthy Meals");
+    expect(matches.map((r) => r.id)).toContain("avocado-quinoa-salad");
+    expect(matches.every((r) => r.categories.includes("Healthy Meals") && r.ingredients.some((i) => /avocado/i.test(i.name)))).toBe(true);
     expect(filterRecipes("avocado", "Dinner")).toEqual([]);
   });
   it("filters prep plus cooking time", () => {
-    expect(filterRecipes("", "All recipes", "All levels", 15).map((r) => r.id)).toEqual([
-      "scrambled-eggs",
-    ]);
+    const matches = filterRecipes("", "All recipes", "All levels", 15);
+    expect(matches.map((r) => r.id)).toContain("scrambled-eggs");
+    expect(matches.every((r) => r.prep + r.cook <= 15)).toBe(true);
+    expect(matches.map((r) => r.id)).not.toContain("tomato-basil-pasta");
   });
 });

@@ -2,6 +2,8 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { getRecipe } from "@/lib/recipes";
 import { SiteShell } from "@/components/site-shell";
 import { CookingSession } from "@/components/cooking-session";
+import { useEffect } from "react";
+import { recordRecipeView } from "@/lib/recipe-history";
 export const Route = createFileRoute("/cook/$recipeId")({
   loader: ({ params }) => {
     const recipe = getRecipe(params.recipeId);
@@ -31,6 +33,7 @@ export const Route = createFileRoute("/cook/$recipeId")({
 });
 function Cook() {
   const { recipe } = Route.useLoaderData();
+  useEffect(() => { recordRecipeView(recipe.id); }, [recipe.id]);
   return (
     <SiteShell>
       <CookingSession key={recipe.id} recipe={recipe} />
